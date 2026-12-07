@@ -86,14 +86,14 @@ def main():
             for (y, x), val in np.ndenumerate(res[k]):
                 ax.text(x, y, f"{val:.2f}", ha="center", va="center", fontsize=7)
                 if lat.eps[lat.site(x, y)] == 1:
-                    ax.add_patch(plt.Rectangle((x - 0.5, y - 0.5), 1, 1, fill=False, lw=2.5, ec="k"))
+                    ax.text(x - 0.42, y + 0.42, "q", ha="left", va="top", fontsize=5, color="dimgray")
             ax.set_xticks(range(a.L))
             ax.set_yticks([0, 1])
             if row == 0:
                 ax.set_title(lab, fontsize=9)
             if k == "b_naive":
                 ax.set_ylabel(f"U_dq={U}", fontsize=9)
-    fig.suptitle(f"B=1 ({a.flavors}) ground state, L={a.L}, m={a.m}, gE={a.gE}, gB={a.gB}  (boxed = quark sites)", fontsize=9)
+    fig.suptitle(f"B=1 ({a.flavors}) ground state, L={a.L}, m={a.m}, gE={a.gE}, gB={a.gB}  (q = quark sites)", fontsize=9)
     fig.tight_layout()
     tag = f"L{a.L}_{a.flavors}_m{a.m}_gE{a.gE}_gB{a.gB}"
     fig.savefig(out / f"gs_{tag}.png", dpi=150)

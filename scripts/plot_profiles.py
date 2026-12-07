@@ -33,14 +33,14 @@ def main():
             for (y, x), val in np.ndenumerate(arr):
                 ax.text(x, y, f"{val:.2f}", ha="center", va="center", fontsize=6)
                 if (x + y) % 2 == 0:  # quark site
-                    ax.add_patch(plt.Rectangle((x - 0.5, y - 0.5), 1, 1, fill=False, lw=2, ec="k"))
+                    ax.text(x - 0.42, y + 0.42, "q", ha="left", va="top", fontsize=5, color="dimgray")
             ax.set_yticks([0, 1])
             ax.set_xticks(range(L))
             if row == 0:
                 ax.set_title(lab, fontsize=9)
             if col == 0:
                 ax.set_ylabel(f"gE={p['gE']} U={p['U_dq']}", fontsize=8)
-    fig.suptitle(f"B=1 ({a.sector}) DMRG ground state, m={recs[0]['params']['m']}, gB={recs[0]['params']['gB']} (boxed = quark sites)", fontsize=9)
+    fig.suptitle(f"B=1 ({a.sector}) DMRG ground state, m={recs[0]['params']['m']}, gB={recs[0]['params']['gB']} (q = quark sites)", fontsize=9)
     fig.tight_layout()
     fig.savefig(a.out, dpi=150)
     print("saved", a.out)
