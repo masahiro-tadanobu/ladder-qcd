@@ -6,13 +6,9 @@ Rung i = 0..L-1, leg a = 0 (bottom), 1 (top).  Site index s = 2*i + a.
 Staggered sign eps_s = (-1)**(i + a):  eps = +1 -> quark site (empty in the
 bare vacuum), eps = -1 -> antiquark site (filled in the bare vacuum).
 
-Links (oriented from `src` to `dst`)
-------------------------------------
-* leg links   (i, a) -> (i+1, a),  index l = a*(L-1) + i,   i = 0..L-2
-* rung links  (i, 0) -> (i, 1),    index l = 2*(L-1) + i,   i = 0..L-1
-
-Plaquette p = i (i = 0..L-2), counter-clockwise:
-    U_p = U_leg(i,0) U_rung(i+1) U_leg(i,1)^dag U_rung(i)^dag
+Longitudinal links and plaquettes run from rung i to its successor.
+With `periodic=True`, the final rung has successor 0 on both legs.
+The transverse direction is open in both cases.
 """
 from __future__ import annotations
 
@@ -24,6 +20,7 @@ import numpy as np
 @dataclass(frozen=True)
 class Ladder:
     L: int
+    periodic: bool = False
     n_sites: int = field(init=False)
     n_links: int = field(init=False)
     eps: np.ndarray = field(init=False, repr=False)
@@ -36,16 +33,18 @@ class Ladder:
         L = self.L
         if L < 2:
             raise ValueError("need at least two rungs")
+        if self.periodic and L % 2:
+            raise ValueError("the staggered periodic ladder needs an even number of rungs")
         object.__setattr__(self, "n_sites", 2 * L)
-        object.__setattr__(self, "n_links", 3 * L - 2)
+        object.__setattr__(self, "n_links", 2 * self.n_leg_links + L)
         eps = np.array([(-1) ** (i + a) for i in range(L) for a in range(2)])
         object.__setattr__(self, "eps", eps)
 
         src, dst, eta = [], [], []
         for a in range(2):
-            for i in range(L - 1):
+            for i in range(self.n_leg_links):
                 src.append(self.site(i, a))
-                dst.append(self.site(i + 1, a))
+                dst.append(self.site((i + 1) % L, a))
                 eta.append(1)  # eta_x = 1 along the legs
         for i in range(L):
             src.append(self.site(i, 0))
@@ -59,23 +58,28 @@ class Ladder:
         plaqs = tuple(
             (
                 (self.leg(i, 0), +1),
-                (self.rung(i + 1), +1),
+                (self.rung((i + 1) % L), +1),
                 (self.leg(i, 1), -1),
                 (self.rung(i), -1),
             )
-            for i in range(L - 1)
+            for i in range(self.n_leg_links)
         )
         object.__setattr__(self, "plaquettes", plaqs)
 
     # index helpers -----------------------------------------------------
+    @property
+    def n_leg_links(self) -> int:
+        """Number of longitudinal links per leg."""
+        return self.L if self.periodic else self.L - 1
+
     def site(self, i: int, a: int) -> int:
         return 2 * i + a
 
     def leg(self, i: int, a: int) -> int:
-        return a * (self.L - 1) + i
+        return a * self.n_leg_links + i
 
     def rung(self, i: int) -> int:
-        return 2 * (self.L - 1) + i
+        return 2 * self.n_leg_links + i
 
     def divergence_matrix(self) -> np.ndarray:
         """D[s, l] = +1 if link l leaves s, -1 if it enters s.  div E = D @ E."""

@@ -27,12 +27,18 @@ from z3ladder.dmrg import Z3LadderModel  # noqa: E402
 
 
 def initial_quarks(lat: Ladder, flavors: str) -> dict:
-    """Three quarks on quark sites around the centre of the ladder (no diquark)."""
+    """Place quarks near the centre, using separate sites when possible."""
     ic = lat.L // 2
     cand = sorted(
         [(abs(i - ic) + 0.1 * a, lat.site(i, a)) for i in range(lat.L) for a in range(2) if lat.eps[lat.site(i, a)] == 1]
     )
-    return {s: f for (_, s), f in zip(cand[:3], flavors)}
+    quarks = {s: f for (_, s), f in zip(cand, flavors)}
+    for flavor in flavors[len(cand):]:
+        s = next((s for _, s in cand if flavor not in quarks[s]), None)
+        if s is None:
+            raise ValueError(f"cannot fit quark content {flavors!r} on the ladder")
+        quarks[s] += flavor
+    return quarks
 
 
 def run_sector(lat, p, quarks, chi):
@@ -53,6 +59,7 @@ def run_sector(lat, p, quarks, chi):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--L", type=int, default=7)
+    ap.add_argument("--periodic", action="store_true", help="close both legs along the rungs (even L)")
     ap.add_argument("--t", type=float, default=1.0)
     ap.add_argument("--m", type=float, default=1.0)
     ap.add_argument("--gE", type=float, default=1.0)
@@ -64,9 +71,12 @@ def main():
     ap.add_argument("--vac", action="store_true", help="also compute the vacuum (same parameters)")
     ap.add_argument("--out", default="results")
     a = ap.parse_args()
+    try:
+        lat = Ladder(a.L, periodic=a.periodic)
+    except ValueError as exc:
+        ap.error(str(exc))
     out = pathlib.Path(a.out)
     out.mkdir(exist_ok=True)
-    lat = Ladder(a.L)
 
     for U in a.U:
         for kappa in a.kappa:
@@ -74,7 +84,10 @@ def main():
                 v = pinning_potential(lat, kappa) if kappa else ()
                 p = Params(t=a.t, m=a.m, gE=a.gE, gB=a.gB, U_dq=U, v=v)
                 tag = f"L{a.L}_m{a.m}_gE{a.gE}_gB{a.gB}_U{U}" + (f"_k{kappa}" if kappa else "") + f"_chi{chi}"
-                rec = {"params": {**vars(p), "v": list(v)}, "kappa": kappa, "L": a.L, "chi_max": chi}
+                if a.periodic:
+                    tag += "_periodic"
+                rec = {"params": {**vars(p), "v": list(v)}, "kappa": kappa, "L": a.L,
+                       "chi_max": chi, "periodic": a.periodic}
                 sectors = ([("vac", {})] if a.vac else []) + [(a.flavors, initial_quarks(lat, a.flavors))]
                 for label, quarks in sectors:
                     r = rec[label] = run_sector(lat, p, quarks, chi)

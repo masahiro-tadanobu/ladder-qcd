@@ -1,7 +1,7 @@
 """DMRG for the Z3 ladder (same Hamiltonian and conventions as `ed.py`).
 
 MPS ordering per rung i:  F(i,0), F(i,1), R(i), Lg(i,0), Lg(i,1)
-(the last rung has no leg links).  F = fermion site with modes (u, d),
+(the last rung has leg links only with periodic boundaries). F = fermion site with modes (u, d),
 R = rung link, Lg = leg link to the right.
 
 Gauge invariance is imposed *exactly* through conserved charges: besides
@@ -56,7 +56,7 @@ class LadderMPS:
             self.l_idx[lat.rung(i)] = k
             self.kind.append("L")
             k += 1
-            if i < L - 1:
+            if i < lat.n_leg_links:
                 for a in range(2):
                     self.l_idx[lat.leg(i, a)] = k
                     self.kind.append("L")
@@ -134,15 +134,19 @@ class Z3LadderModel(CouplingModel, MPOModel):
         sites = make_sites(lat, lm)
         tl = TrivialLattice(sites, bc_MPS="finite", bc="open")
         CouplingModel.__init__(self, tl)
-        bg = (1 - lat.eps) // 2
-
         for l in range(lat.n_links):
             i_s, i_l, i_d = lm.f_idx[lat.link_src[l]], lm.l_idx[l], lm.f_idx[lat.link_dst[l]]
             amp = -p.t * lat.link_eta[l]
             for f in ("u", "d"):
                 pos = [i_s, i_l, i_d]
-                term = {i_s: f"Cd{f}P", i_l: "U", i_d: f"C{f}"}
-                hc = {i_s: f"PC{f}", i_l: "Ud", i_d: f"Cd{f}"}
+                # The parity operator belongs to the earlier fermion endpoint,
+                # including for a longitudinal link that wraps across the cut.
+                if i_s < i_d:
+                    term = {i_s: f"Cd{f}P", i_l: "U", i_d: f"C{f}"}
+                    hc = {i_s: f"PC{f}", i_l: "Ud", i_d: f"Cd{f}"}
+                else:
+                    term = {i_s: f"Cd{f}", i_l: "U", i_d: f"PC{f}"}
+                    hc = {i_s: f"C{f}", i_l: "Ud", i_d: f"Cd{f}P"}
                 order = sorted(pos)
                 # JW between the two fermion operators, Id elsewhere
                 strings = []
@@ -172,7 +176,8 @@ class Z3LadderModel(CouplingModel, MPOModel):
     # ------------------------------------------------------------------
     def product_state(self, quarks: dict[int, str]) -> MPS:
         """Staggered vacuum plus extra quarks {site: 'u' | 'd' | 'ud'} on quark sites,
-        with electric fields fixed by the Gauss law (all rungs 0 except the last)."""
+        with electric fields fixed by the Gauss law. The initial field is
+        zero on the wrap links and on all rungs except the last."""
         lat, lm = self.ladder, self.lm
         bg = (1 - lat.eps) // 2
         nu = bg.copy()

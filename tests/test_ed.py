@@ -1,5 +1,6 @@
 """Checks of the gauge-invariant ED against a brute-force construction."""
 import numpy as np
+import pytest
 import scipy.sparse as sp
 
 from z3ladder import Ladder, Params, Sector, baryon_sector, wrap
@@ -90,6 +91,43 @@ def test_brute_force_L2():
         w_bf = brute_force_spectrum(lat, Nu, Nd, P)
         assert len(w_ed) == len(w_bf)
         np.testing.assert_allclose(w_ed, w_bf, atol=1e-10)
+
+
+def test_periodic_ladder_against_brute_force_L2():
+    lat = Ladder(2, periodic=True)
+    with pytest.raises(ValueError, match="even"):
+        Ladder(3, periodic=True)
+    D = lat.divergence_matrix()
+    for a in (0, 1):
+        link = lat.leg(1, a)
+        assert lat.link_src[link] == lat.site(1, a)
+        assert lat.link_dst[link] == lat.site(0, a)
+    for plaquette in lat.plaquettes:
+        np.testing.assert_array_equal(sum(d * D[:, l] for l, d in plaquette), 0)
+    S = baryon_sector(lat, "uud")
+    assert S.dim == 4 * 3**3
+    np.testing.assert_array_equal(S.btilde.sum(axis=1), 1)
+    np.testing.assert_allclose(np.linalg.eigvalsh(S.hamiltonian(P).toarray()),
+                               brute_force_spectrum(lat, S.N_u, S.N_d, P), atol=1e-10)
+
+
+def test_periodic_momentum_sectors():
+    lat = Ladder(4, periodic=True)
+    S = Sector(lat, 2, 0)
+    H = S.hamiltonian(P)
+    perm, signs = S._translation_two_rungs()
+    translation = sp.csr_matrix((signs, (perm, np.arange(S.dim))), shape=H.shape)
+    assert np.any(signs < 0)
+    assert (H @ translation - translation @ H).nnz == 0
+    bases = [S.momentum_basis(j) for j in (0, 1)]
+    assert sum(b.shape[1] for b in bases) == S.dim
+    for j, basis in enumerate(bases):
+        np.testing.assert_allclose((basis.T @ basis).diagonal(), 1)
+        assert abs(translation @ basis - (-1)**j * basis).max() < 1e-14
+        w, v = S.lowest(P, k=2, momentum_index=j)
+        np.testing.assert_allclose(H @ v, v * w, atol=1e-8)
+    with pytest.raises(ValueError, match="breaks translation"):
+        S.lowest(Params(v=(1, 0, 0, 0, 0, 0, 0, 0)), momentum_index=0)
 
 
 def test_hermitian_and_isospin_L3():

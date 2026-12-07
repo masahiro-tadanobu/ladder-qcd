@@ -79,6 +79,10 @@ class Sector:
         self.N_u, self.N_d = N_u, N_d
         ns, L = lat.n_sites, lat.L
         self.n_vac_per_flavor = int(np.sum(lat.eps == -1))
+        if not (0 <= N_u <= ns and 0 <= N_d <= ns):
+            raise ValueError("fermion occupations are outside the lattice capacity")
+        if (3**lat.n_links - 1).bit_length() + 2 * ns > 64:
+            raise ValueError("ladder is too large for the ED basis encoding")
 
         occ_u_list = np.array([sum(1 << s for s in c) for c in combinations(range(ns), N_u)], dtype=np.int64)
         occ_d_list = np.array([sum(1 << s for s in c) for c in combinations(range(ns), N_d)], dtype=np.int64)
@@ -94,30 +98,30 @@ class Sector:
         if (q.sum(axis=1)[0]) % 3 != 0:
             raise ValueError("total Z3 charge not zero mod 3: no gauge-invariant states")
 
-        # enumerate rung fields, solve legs from Gauss law left to right
-        nR = 3 ** L
-        rung_cfg = np.array(np.unravel_index(np.arange(nR), (3,) * L)).T - 1  # (nR, L)
-        nF = len(ou)
-        E = np.zeros((nF, nR, lat.n_links), dtype=np.int8)
-        for i in range(L):
-            E[:, :, lat.rung(i)] = rung_cfg[None, :, i]
-        ok = np.ones((nF, nR), dtype=bool)
+        # The first L-1 rungs and both links across the periodic cut are free.
+        # Gauss law then fixes the interior legs and the final rung.
+        free_links = [lat.rung(i) for i in range(L - 1)]
+        if lat.periodic:
+            free_links.extend(lat.leg(L - 1, a) for a in range(2))
+        n_cfg = 3 ** len(free_links)
+        cfg = np.array(np.unravel_index(np.arange(n_cfg), (3,) * len(free_links))).T - 1
+        E = np.zeros((len(ou), n_cfg, lat.n_links), dtype=np.int8)
+        E[:, :, free_links] = cfg
         sigma = (+1, -1)  # rung leaves the bottom site, enters the top site
-        for i in range(L):
+        for i in range(L - 1):
             for a in range(2):
                 s = lat.site(i, a)
                 rhs = q[:, s][:, None] - sigma[a] * E[:, :, lat.rung(i)].astype(np.int64)
-                if i > 0:
-                    rhs = rhs + E[:, :, lat.leg(i - 1, a)]
-                if i < L - 1:
-                    E[:, :, lat.leg(i, a)] = wrap(rhs)
-                else:
-                    ok &= (rhs % 3 == 0)
-        fi, ri = np.nonzero(ok)
-        self.occ_u = ou[fi]
-        self.occ_d = od[fi]
-        self.E = E[fi, ri]  # (dim, n_links) int8
-        del E
+                if i > 0 or lat.periodic:
+                    rhs += E[:, :, lat.leg((i - 1) % L, a)]
+                E[:, :, lat.leg(i, a)] = wrap(rhs)
+        rhs = q[:, lat.site(L - 1, 0), None] + E[:, :, lat.leg(L - 2, 0)]
+        if lat.periodic:
+            rhs -= E[:, :, lat.leg(L - 1, 0)]
+        E[:, :, lat.rung(L - 1)] = wrap(rhs)
+        self.occ_u = np.repeat(ou, n_cfg)
+        self.occ_d = np.repeat(od, n_cfg)
+        self.E = E.reshape(-1, lat.n_links)
 
         self.keys = self._encode(self.occ_u, self.occ_d, self.E)
         order = np.argsort(self.keys)
@@ -191,9 +195,11 @@ class Sector:
                 cols.append(np.arange(dim))
                 vals.append(np.full(dim, -p.gB))
 
-        off = sp.csr_matrix(
-            (np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(dim, dim)
-        )
+        off = sp.csr_matrix((dim, dim))
+        if vals:
+            off = sp.csr_matrix(
+                (np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(dim, dim)
+            )
         diag = (
             p.m * ((self.nu + self.nd).astype(float) @ lat.eps.astype(float))
             + p.gE * np.abs(self.E).sum(axis=1)
@@ -203,14 +209,76 @@ class Sector:
             diag = diag + self.q.astype(float) @ np.asarray(p.v, dtype=float)
         return (off + off.T.conj() + sp.diags(diag)).tocsr()
 
-    def lowest(self, p: Params, k: int = 1):
+    def _translation_two_rungs(self):
+        """Basis permutation and fermionic signs for translation by +2 rungs."""
+        ns = self.lat.n_sites
+        shift = 4
+        mask = (1 << ns) - 1
+        wrap_u = self.occ_u >> (ns - shift)
+        wrap_d = self.occ_d >> (ns - shift)
+        n_u, n_d = _popcount(wrap_u), _popcount(wrap_d)
+        swaps = n_u * (self.N_u - n_u) + n_d * (self.N_d - n_d)
+        signs = 1 - 2 * (swaps % 2)
+        ou = ((self.occ_u << shift) & mask) | wrap_u
+        od = ((self.occ_d << shift) & mask) | wrap_d
+        electric = np.roll(self.E.reshape(-1, 3, self.lat.L), 2, axis=2).reshape(self.E.shape)
+        return self._lookup(self._encode(ou, od, electric)), signs
+
+    def momentum_basis(self, momentum_index: int) -> sp.csc_matrix:
+        """Orthonormal basis with translation eigenvalue exp(-2 i k).
+
+        k = 2 pi * momentum_index / L per rung, defined modulo pi.
+        Columns are expressed in the gauge-invariant occupation basis.
+        """
+        L = self.lat.L
+        if not self.lat.periodic or not 0 <= momentum_index < L // 2:
+            raise ValueError("momentum_index requires periodic boundaries and 0 <= index < L/2")
+        perm, signs = self._translation_two_rungs()
+        phase = np.exp(4j * np.pi * momentum_index / L)
+        if 4 * momentum_index % L == 0:
+            phase = float(phase.real)
+        visited = np.zeros(self.dim, dtype=bool)
+        rows, cols, values = [], [], []
+        n_basis = 0
+        for first in range(self.dim):
+            if visited[first]:
+                continue
+            orbit, weights = [], []
+            idx, weight = first, 1.0
+            while not visited[idx]:
+                visited[idx] = True
+                orbit.append(idx)
+                weights.append(weight)
+                weight *= phase * signs[idx]
+                idx = perm[idx]
+            if abs(weight - 1) < 1e-10:
+                rows.extend(orbit)
+                cols.extend([n_basis] * len(orbit))
+                values.extend(np.asarray(weights) / np.sqrt(len(orbit)))
+                n_basis += 1
+        return sp.csc_matrix((values, (rows, cols)), shape=(self.dim, n_basis))
+
+    def lowest(self, p: Params, k: int = 1, *, momentum_index: int | None = None):
+        """Lowest energies and full-basis eigenvectors, optionally at fixed momentum."""
+        basis = None
+        if momentum_index is not None:
+            if len(p.v) and not np.array_equal(p.v, np.roll(p.v, 4)):
+                raise ValueError("the potential breaks translation by two rungs")
+            basis = self.momentum_basis(momentum_index)
+            if basis.shape[1] == 0:
+                raise ValueError("there are no states at the requested momentum")
+
         H = self.hamiltonian(p)
-        if self.dim <= 400:
+        if basis is not None:
+            H = (basis.getH() @ H @ basis).tocsr()
+        if H.shape[0] <= 400 or k >= H.shape[0] - 1:
             w, v = np.linalg.eigh(H.toarray())
-            return w[:k], v[:, :k]
-        w, v = spla.eigsh(H, k=k, which="SA", tol=1e-10)
-        o = np.argsort(w)
-        return w[o], v[:, o]
+            w, v = w[:k], v[:, :k]
+        else:
+            w, v = spla.eigsh(H, k=k, which="SA", tol=1e-10)
+            o = np.argsort(w)
+            w, v = w[o], v[:, o]
+        return w, basis @ v if basis is not None else v
 
     # ------------------------------------------------------------------
     def profiles(self, psi: np.ndarray) -> dict:
