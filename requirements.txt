@@ -1,0 +1,6 @@
+# Python 3.13 で動作確認（2026-12-07）
+physics-tenpy==1.1.1
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+pytest==9.2.0

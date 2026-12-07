@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# 仮想環境（requirements.txt から再構築できる）
+.venv/
+
+# 参考文献の PDF（論文・ノート草稿はリポジトリに含めない）
+*.pdf
+
+# 計算ログ（結果の JSON と図は残す）
+results/logs/
+
+# macOS / エディタ
+.DS_Store
+.vscode/
+.idea/
