@@ -157,6 +157,8 @@ class Z3LadderModel(CouplingModel, MPOModel):
             self.add_onsite_term(p.m * lat.eps[s], k, "Ntot")
             if p.U_dq != 0.0:
                 self.add_onsite_term(p.U_dq, k, "QuQd")
+            if len(p.v) and p.v[s] != 0.0:
+                self.add_onsite_term(p.v[s], k, "q")
         for l in range(lat.n_links):
             self.add_onsite_term(p.gE, lm.l_idx[l], "absE")
         if p.gB != 0.0:
@@ -222,6 +224,16 @@ class Z3LadderModel(CouplingModel, MPOModel):
         }
         eng = dmrg.TwoSiteDMRGEngine(psi, self, params)
         E0, psi = eng.run()
+        st = eng.sweep_stats
+        self.diagnostics = {
+            "n_sweeps": len(st["E"]),
+            "E_last_sweeps": [float(x) for x in st["E"][-3:]],
+            "max_trunc_err_last": float(st["max_trunc_err"][-1]),
+            "max_chi": int(max(psi.chi)),
+            "chi_saturated": bool(max(psi.chi) >= chi_max),
+            "norm_err": float(np.max(psi.norm_test())),
+            "S_max": float(np.max(psi.entanglement_entropy())),
+        }
         return E0, psi
 
     # ------------------------------------------------------------------

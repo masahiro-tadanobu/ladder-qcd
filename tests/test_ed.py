@@ -110,3 +110,15 @@ def test_btilde_integer_and_total():
 
 def test_wrap():
     assert list(wrap(np.arange(-3, 4))) == [0, 1, -1, 0, 1, -1, 0]
+
+
+def test_pinning_potential_shifts_diagonal():
+    from z3ladder import pinning_potential
+
+    lat = Ladder(3)
+    S = baryon_sector(lat, "uud")
+    v = pinning_potential(lat, 1.0)
+    assert v[0] == v[1] == 1.0 and v[2] == v[3] == 0.0
+    H0 = S.hamiltonian(Params())
+    H1 = S.hamiltonian(Params(v=v))
+    np.testing.assert_allclose((H1 - H0).diagonal(), S.q @ np.array(v))

@@ -8,9 +8,13 @@ Hamiltonian (all couplings dimensionless, lattice units)
         + g_E sum_l |E_l|
         - g_B sum_p ( U_p + U_p^dag )
         + U_dq sum_s q_{s,u} q_{s,d}
+        + sum_s v_s q_s
 
 The last (optional) term penalises on-site ud diquarks (q_s = 2) and
 anti-diquarks (q_s = -2); it is isospin and charge-conjugation symmetric.
+v_s is an optional external potential coupled to the quark number (e.g. a weak
+harmonic trap that keeps a baryon away from the open ends, see
+`pinning_potential`).
 
 E_l in {-1, 0, +1} is the Z3 electric label lifted to its symmetric
 representative; U_l raises it by one unit mod 3 (+1 -> -1).
@@ -58,6 +62,13 @@ class Params:
     gE: float = 1.0
     gB: float = 0.5
     U_dq: float = 0.0
+    v: tuple = ()  # optional site potential on q_s (length n_sites)
+
+
+def pinning_potential(lat: Ladder, kappa: float) -> tuple:
+    """v_s = kappa * ((i - c)/c)^2 with c = (L-1)/2: pushes net quark number to the centre."""
+    c = (lat.L - 1) / 2
+    return tuple(float(kappa * ((s // 2 - c) / c) ** 2) for s in range(lat.n_sites))
 
 
 class Sector:
@@ -188,6 +199,8 @@ class Sector:
             + p.gE * np.abs(self.E).sum(axis=1)
             + p.U_dq * (self.qu.astype(float) * self.qd).sum(axis=1)
         )
+        if len(p.v):
+            diag = diag + self.q.astype(float) @ np.asarray(p.v, dtype=float)
         return (off + off.T.conj() + sp.diags(diag)).tocsr()
 
     def lowest(self, p: Params, k: int = 1):
