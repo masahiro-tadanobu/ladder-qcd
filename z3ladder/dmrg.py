@@ -209,7 +209,7 @@ class Z3LadderModel(CouplingModel, MPOModel):
                 p_state.append(E[lm.mps_link[k]] + 1)
         return MPS.from_product_state(self.lat.mps_sites(), p_state, bc="finite")
 
-    def ground_state(self, quarks, chi_max=200, max_sweeps=40, verbose=False, psi0=None):
+    def ground_state(self, quarks, chi_max=200, max_sweeps=40, verbose=False, psi0=None, max_E_err=1e-10):
         psi = psi0 if psi0 is not None else self.product_state(quarks)
         chis = [c for c in (32, 64, 128, 256, 512) if c < chi_max] + [chi_max]
         params = {
@@ -217,7 +217,7 @@ class Z3LadderModel(CouplingModel, MPOModel):
             "mixer_params": {"amplitude": 1e-4, "decay": 1.5, "disable_after": 12},
             "trunc_params": {"chi_max": chi_max, "svd_min": 1e-10},
             "chi_list": {2 * n: c for n, c in enumerate(chis)},
-            "max_E_err": 1e-10,
+            "max_E_err": max_E_err,
             "max_N_sites_per_ring": 10**6,
             "max_sweeps": max_sweeps,
             "min_sweeps": 2 * len(chis) + 4,
@@ -237,21 +237,23 @@ class Z3LadderModel(CouplingModel, MPOModel):
         return E0, psi
 
     # ------------------------------------------------------------------
-    def profiles(self, psi: MPS) -> dict:
-        """Linear densities plus P(btilde_s = +1) and P(btilde_s = +1 and q_s = k)."""
+    def densities(self, psi: MPS) -> dict:
+        """Site-resolved densities that are linear in local operators (cheap)."""
         lat, lm = self.ladder, self.lm
-        L = lat.L
-        ev = lambda op, idx: np.array([psi.expectation_value(op, [int(k)])[0] for k in idx])
-        q = ev("q", lm.f_idx)
-        E = ev("E", lm.l_idx)
+        q = np.real(psi.expectation_value("q", [int(k) for k in lm.f_idx]))
+        E = np.real(psi.expectation_value("E", [int(k) for k in lm.l_idx]))
         D = lat.divergence_matrix()
-        out = {
+        return {
             "b_naive": q / 3.0,
             "b_tilde": (q - D @ E) / 3.0,
-            "i3": ev("I3", lm.f_idx),
-            "Q": ev("Qem", lm.f_idx),
+            "i3": np.real(psi.expectation_value("I3", [int(k) for k in lm.f_idx])),
+            "Q": np.real(psi.expectation_value("Qem", [int(k) for k in lm.f_idx])),
             "E": E,
         }
+
+    def profiles(self, psi: MPS) -> dict:
+        """Linear densities plus P(btilde_s = +1) and P(btilde_s = +1 and q_s = k)."""
+        out = self.densities(psi)
         out["P_junction"], out["P_jun_on_q"] = self._junction_probs(psi)
         return out
 

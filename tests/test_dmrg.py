@@ -40,3 +40,27 @@ def test_dmrg_matches_ed_with_pinning_L3():
         E0, _ = M.ground_state(quarks, chi_max=128)
         assert abs(E0 - w[0]) < 1e-7  # DMRG stopping criterion, not an implementation error
         assert M.diagnostics["norm_err"] < 1e-6
+
+
+def test_boost_and_tdvp_match_ed_L3():
+    from z3ladder.dynamics import boost, energy, evolve
+
+    lat = Ladder(3)
+    p = Params(t=1.0, m=1.0, gE=2.0, gB=0.5, U_dq=5.0)
+    M = Z3LadderModel(lat, p)
+    _, psi = M.ground_state({0: "u", 3: "u", 4: "d"}, chi_max=128)
+    S = baryon_sector(lat, "uud")
+    H = S.hamiltonian(p)
+    v = spla.eigsh(H, k=1, which="SA", tol=1e-12)[1][:, 0]
+    k = 0.9
+    x = np.arange(lat.n_sites) // 2 - 1.0
+    vq = v * np.exp(1j * k * ((S.q / 3) @ x))
+    assert abs(energy(boost(psi, M, k, kind="q"), M) - np.real(vq.conj() @ H @ vq)) < 1e-7
+    vb = v * np.exp(1j * k * (S.btilde @ x))
+    psib = boost(psi, M, k)
+    assert abs(energy(psib, M) - np.real(vb.conj() @ H @ vb)) < 1e-7
+    out = {}
+    evolve(psib, M, 1.0, 0.05, 128, 1.0, callback=lambda t, ps, e: out.__setitem__(round(t, 3), M.densities(ps)))
+    vt = spla.expm_multiply(-1j * 1.0 * H, vb)
+    np.testing.assert_allclose(out[1.0]["b_tilde"], np.abs(vt) ** 2 @ S.btilde, atol=1e-4)
+    np.testing.assert_allclose(out[1.0]["i3"], np.abs(vt) ** 2 @ (S.qu - S.qd) / 2, atol=1e-4)

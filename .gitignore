@@ -17,3 +17,6 @@ results/logs/
 .DS_Store
 .vscode/
 .idea/
+
+# MPS の保存ファイル（大きいので管理外）
+results/mps/
