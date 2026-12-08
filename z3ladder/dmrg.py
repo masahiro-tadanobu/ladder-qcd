@@ -128,12 +128,14 @@ def make_sites(lat: Ladder, lm: LadderMPS):
 
 
 class Z3LadderModel(CouplingModel, MPOModel):
-    def __init__(self, lat: Ladder, p: Params):
+    def __init__(self, lat: Ladder, p: Params, *, _energy_shift=0.0):
         self.ladder, self.params = lat, p
         self.lm = lm = LadderMPS(lat)
         sites = make_sites(lat, lm)
         tl = TrivialLattice(sites, bc_MPS="finite", bc="open")
         CouplingModel.__init__(self, tl)
+        if _energy_shift:
+            self.add_onsite_term(_energy_shift, 0, "Id")
         for l in range(lat.n_links):
             i_s, i_l, i_d = lm.f_idx[lat.link_src[l]], lm.l_idx[l], lm.f_idx[lat.link_dst[l]]
             amp = -p.t * lat.link_eta[l]
@@ -214,7 +216,8 @@ class Z3LadderModel(CouplingModel, MPOModel):
                 p_state.append(E[lm.mps_link[k]] + 1)
         return MPS.from_product_state(self.lat.mps_sites(), p_state, bc="finite")
 
-    def ground_state(self, quarks, chi_max=200, max_sweeps=40, verbose=False, psi0=None, max_E_err=1e-10):
+    def ground_state(self, quarks, chi_max=200, max_sweeps=40, verbose=False, psi0=None, max_E_err=1e-10,
+                     orthogonal_to=None):
         psi = psi0 if psi0 is not None else self.product_state(quarks)
         chis = [c for c in (32, 64, 128, 256, 512) if c < chi_max] + [chi_max]
         params = {
@@ -227,19 +230,46 @@ class Z3LadderModel(CouplingModel, MPOModel):
             "max_sweeps": max_sweeps,
             "min_sweeps": 2 * len(chis) + 4,
         }
-        eng = dmrg.TwoSiteDMRGEngine(psi, self, params)
+        model, shift = self, 0.0
+        if orthogonal_to:
+            # The projector in TeNPy assigns zero energy to excluded states.
+            # Shift the whole physical spectrum below zero before projecting.
+            lat, p = self.ladder, self.params
+            shift = -(1 + (4 * abs(p.t) + abs(p.gE)) * lat.n_links
+                      + (2 * abs(p.m) + abs(p.U_dq)) * lat.n_sites
+                      + 2 * abs(p.gB) * len(lat.plaquettes) + 2 * sum(abs(v) for v in p.v))
+            model = Z3LadderModel(lat, p, _energy_shift=shift)
+        eng = dmrg.TwoSiteDMRGEngine(psi, model, params, orthogonal_to=orthogonal_to or None)
         E0, psi = eng.run()
         st = eng.sweep_stats
         self.diagnostics = {
             "n_sweeps": len(st["E"]),
-            "E_last_sweeps": [float(x) for x in st["E"][-3:]],
+            "E_last_sweeps": [float(x - shift) for x in st["E"][-3:]],
             "max_trunc_err_last": float(st["max_trunc_err"][-1]),
             "max_chi": int(max(psi.chi)),
             "chi_saturated": bool(max(psi.chi) >= chi_max),
             "norm_err": float(np.max(psi.norm_test())),
             "S_max": float(np.max(psi.entanglement_entropy())),
         }
-        return E0, psi
+        if orthogonal_to and any(abs(psi.overlap(state)) > 1e-6 for state in orthogonal_to):
+            raise RuntimeError("excited-state DMRG did not converge to an orthogonal state")
+        return E0 - shift, psi
+
+    def lowest_states(self, quarks, n, chi_max=200, max_sweeps=40, max_E_err=1e-10, callback=None):
+        """Variational low-energy states, targeting orthogonality to earlier states."""
+        found, energies, diags = [], [], []
+        for j in range(n):
+            psi0 = self.product_state(quarks)
+            if j:  # break the symmetry of the product state so the projected problem is not stuck
+                psi0.perturb({"N_steps": 4, "trunc_params": {"chi_max": 16}}, close_1=True, canonicalize=True)
+            E, psi = self.ground_state(quarks, chi_max=chi_max, max_sweeps=max_sweeps, psi0=psi0,
+                                       max_E_err=max_E_err, orthogonal_to=list(found))
+            found.append(psi)
+            energies.append(float(E))
+            diags.append(dict(self.diagnostics))
+            if callback:
+                callback(j, E, psi, self.diagnostics)
+        return np.array(energies), found, diags
 
     # ------------------------------------------------------------------
     def densities(self, psi: MPS) -> dict:
