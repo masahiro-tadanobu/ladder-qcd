@@ -33,7 +33,7 @@ from dmrg_baryon import initial_quarks  # noqa: E402
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="Phase imprint response only. For momentum-resolved ED run baryon_band.py.")
     ap.add_argument("--L", type=int, default=11)
     ap.add_argument("--m", type=float, default=1.0)
     ap.add_argument("--gE", type=float, default=2.0)
@@ -71,7 +71,7 @@ def main():
     ks = np.linspace(0, np.pi, a.nk)
     e = {lab: np.array([energy(boost(states[lab], M0, k, kind=a.boost), M0) for k in ks]) for lab in states}
     dE = (e["uud"] - e["uud"][0]) - (e["vac"] - e["vac"][0])
-    rec = {"boost": a.boost, "L": a.L, "params": vars(p0), "kappa": a.kappa, "chi": a.chi, "k": ks.tolist(),
+    rec = {"observable": "phase_imprint_response", "boost": a.boost, "L": a.L, "params": vars(p0), "kappa": a.kappa, "chi": a.chi, "k": ks.tolist(),
            "E_uud": e["uud"].tolist(), "E_vac": e["vac"].tolist(), "dE_B": dE.tolist()}
     (out / f"dispersion_{tag}_{a.boost}.json").write_text(json.dumps(rec, indent=1))
     for k, d, ev in zip(ks, dE, e["vac"] - e["vac"][0]):

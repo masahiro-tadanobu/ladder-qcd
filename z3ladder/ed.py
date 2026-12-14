@@ -156,7 +156,10 @@ class Sector:
         return idx_c
 
     # ------------------------------------------------------------------
-    def hamiltonian(self, p: Params) -> sp.csr_matrix:
+    def hamiltonian(self, p: Params, *, baryon_phase: float = 0.) -> sp.csr_matrix:
+        """Uniform longitudinal twist per rung. A left hop gets exp(+i phase/3)."""
+        if baryon_phase and not self.lat.periodic:
+            raise ValueError("baryon twist requires periodic boundaries")
         lat = self.lat
         dim = self.dim
         rows, cols, vals = [], [], []
@@ -182,7 +185,10 @@ class Sector:
                     keys = self._encode(self.occ_u[idx], new, Enew)
                 rows.append(self._lookup(keys))
                 cols.append(idx)
-                vals.append(-p.t * lat.link_eta[l] * sign.astype(float))
+                value = -p.t * lat.link_eta[l] * sign.astype(float)
+                if baryon_phase and l < 2 * lat.L:
+                    value = value * np.exp(1j * baryon_phase / 3)
+                vals.append(value)
 
         # plaquettes: U_p (h.c. added at the end)
         if p.gB != 0.0:
