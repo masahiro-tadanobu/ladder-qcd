@@ -1,0 +1,23 @@
+{
+  "params": {
+    "t": 1.0,
+    "m": 1.0,
+    "gE": 2.0,
+    "gB": 0.3,
+    "U_dq": 3.0,
+    "v": []
+  },
+  "L": 16,
+  "count": 2,
+  "sources": [
+    "results/incoming/hit16_pair_chi112.json",
+    "results/incoming/hit16_6-9.json",
+    "results/incoming/hit16_7-10.json",
+    "results/incoming/hit16_5-8.json"
+  ],
+  "sha256": "7a1bd42a39ad5b545ffa70e8af58cc60c589d63f60d35b7f94bca6b3dedcf923",
+  "fidelity": 1.0000000000000049,
+  "state": "results/mps/hit16_expanded.pkl",
+  "state_sha256": "95fc13bd32aa1c26a910cfed044edd66d7735cc2827d907c139f878d90e838a4",
+  "chi": 160
+}

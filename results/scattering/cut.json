@@ -1,0 +1,170 @@
+{
+  "hit16_vac_0": {
+    "t": 0.0,
+    "source": "results/incoming/hit16_vac.json",
+    "state_sha256": "2da7e3adef4d379effa73ff49cb32ca1f75ad31a246637aa8dbb4087a1e37e4d",
+    "entropy": 0.5903325421469743,
+    "prob_one": 0.0007569742306274315,
+    "entropy_one": 0.9238976011023263
+  },
+  "hit16_single_chi112_0": {
+    "t": 0.0,
+    "source": "results/incoming/hit16_single_chi112.json",
+    "state_sha256": "57c398b9995edc23fb750a55dddcb92849d46487b0c6e1711a47e2a5890f445a",
+    "entropy": 0.6034367092221109,
+    "prob_one": 0.9983707833196748,
+    "entropy_one": 0.5896949296068118
+  },
+  "hit16_pair_chi112_0": {
+    "t": 0.0,
+    "source": "results/incoming/hit16_pair_chi112.json",
+    "state_sha256": "7edf0fb80d2330eb9e6c9126b3bbd7e3664d862ec91c3ae11bcb38ae046d55db",
+    "entropy": 0.6409920484013146,
+    "prob_one": 0.9982279381557437,
+    "entropy_one": 0.6262070301217834
+  },
+  "hit16_pair_chi112_dt0.8_two128_22.4": {
+    "t": 22.400000000000002,
+    "source": "results/scattering/hit16_pair_chi112_dt0.8_two128.json",
+    "state_sha256": "932aa77c6e678f02e7922bc5bdb415bc1c4c9bec3d82a01a15ebb713029d8b79",
+    "entropy": 0.7563855240962228,
+    "prob_one": 0.9963277480324134,
+    "entropy_one": 0.7286488735152272
+  },
+  "hit16_single_chi112_dt0.8_two128_16": {
+    "t": 16.0,
+    "source": "results/scattering/hit16_single_chi112_dt0.8_two128.json",
+    "state_sha256": "9f45afa57112d85691555b817309a28015e5622dc1db93d9b19df5c64054f622",
+    "entropy": 0.6147592640813003,
+    "prob_one": 0.9981744106889743,
+    "entropy_one": 0.5996364716940412
+  },
+  "hit16_expanded_dt0.8_two0_9.6": {
+    "t": 9.600000000000001,
+    "source": "results/scattering/hit16_expanded_dt0.8_two0.json",
+    "state_sha256": "4d4ec833dd8ccffb75dd1ebb6e5b3bca664328871d179f62f2e06f8ca509cd88",
+    "entropy": 0.6921318306766652,
+    "prob_one": 0.996673503471914,
+    "entropy_one": 0.6663604191393926
+  },
+  "hit16_pair_chi112_dt0.8_two128_25.6": {
+    "t": 25.6,
+    "source": "results/scattering/hit16_pair_chi112_dt0.8_two128.json",
+    "state_sha256": "37b7673fcf54729240619534da2a6ad77efeb3c6d8ac6249db8aca041bde0fdf",
+    "entropy": 0.7721988411246411,
+    "prob_one": 0.9962576007673707,
+    "entropy_one": 0.7441228073193025
+  },
+  "hit16_single_chi112_dt0.8_two128_22.4": {
+    "t": 22.400000000000002,
+    "source": "results/scattering/hit16_single_chi112_dt0.8_two128.json",
+    "state_sha256": "0eddca133f4c36df8a36139cb953df9f5822bd704b45cc65c75b96dfdebf49d0",
+    "entropy": 0.6205763227777503,
+    "prob_one": 0.9980542652817335,
+    "entropy_one": 0.6046508409313005
+  },
+  "hit16_expanded_dt0.8_two0_22.4": {
+    "t": 22.400000000000002,
+    "source": "results/scattering/hit16_expanded_dt0.8_two0.json",
+    "state_sha256": "b7e878b15f8199db442a2d1cc3346309b7efcbca25d5587a35f5cb31e706829f",
+    "entropy": 0.8687933266479326,
+    "prob_one": 0.9916727965563122,
+    "entropy_one": 0.8139748567046157
+  },
+  "hit16_pair_chi112_dt0.8_two128_28.8": {
+    "t": 28.8,
+    "source": "results/scattering/hit16_pair_chi112_dt0.8_two128.json",
+    "state_sha256": "076d7e287f048a74b129a435f7f4043bfa5652342c4ea1cfaa7e6ca9ee01cad0",
+    "entropy": 0.7845243581372408,
+    "prob_one": 0.9961985704167933,
+    "entropy_one": 0.7560315237475823
+  },
+  "hit16_single_chi112_dt0.8_two128_25.6": {
+    "t": 25.6,
+    "source": "results/scattering/hit16_single_chi112_dt0.8_two128.json",
+    "state_sha256": "aed0b48cc255e2d4279f87aa8917d20b8ea7bf570228344db4e9e694bf136088",
+    "entropy": 0.6259037992656062,
+    "prob_one": 0.9979540679636205,
+    "entropy_one": 0.6092996830084617
+  },
+  "hit16_expanded_dt0.8_two0_32": {
+    "t": 32.0,
+    "source": "results/scattering/hit16_expanded_dt0.8_two0.json",
+    "state_sha256": "b3ec4dee62f974be083a0aaeeda34fc9ff1455efa870a6b7db498ca2b3d47fff",
+    "entropy": 0.9806416329675975,
+    "prob_one": 0.9885087268410422,
+    "entropy_one": 0.9108631981160922
+  },
+  "hit16_pair_chi112_dt0.8_two128_32": {
+    "t": 32.0,
+    "source": "results/scattering/hit16_pair_chi112_dt0.8_two128.json",
+    "state_sha256": "67d4e7050a70e641a8f10d00563ffe320b1a50375f5502397d927f88fb81263c",
+    "entropy": 0.7849472639590214,
+    "prob_one": 0.9961929020790194,
+    "entropy_one": 0.7563814058750431
+  },
+  "hit16_single_chi112_dt0.8_two128_28.8": {
+    "t": 28.8,
+    "source": "results/scattering/hit16_single_chi112_dt0.8_two128.json",
+    "state_sha256": "bb66dca66b07101fccdc48bb4308ee78c32eb78802f4a240904df315447cda16",
+    "entropy": 0.63006789153941,
+    "prob_one": 0.9978586132612117,
+    "entropy_one": 0.6128057240968015
+  },
+  "hit16_expanded_dt0.8_two0_35.2": {
+    "t": 35.2,
+    "source": "results/scattering/hit16_expanded_dt0.8_two0.json",
+    "state_sha256": "c3169f1c88e8071a4715425b4ccdcf83e35edbc269fcd54ba5367120bf6d5a28",
+    "entropy": 0.9947058855663177,
+    "prob_one": 0.9879648344018314,
+    "entropy_one": 0.9228638396466685
+  },
+  "hit16_pair_chi112_dt0.8_two128_35.2": {
+    "t": 35.2,
+    "source": "results/scattering/hit16_pair_chi112_dt0.8_two128.json",
+    "state_sha256": "ef937e5a34ba1f51e2bf3af15d9ffe201a322c699b0e21e7c8f57ffa8989ea2c",
+    "entropy": 0.7788487062131613,
+    "prob_one": 0.9963647930573672,
+    "entropy_one": 0.7514012355476084
+  },
+  "hit16_single_chi112_dt0.8_two128_32": {
+    "t": 32.0,
+    "source": "results/scattering/hit16_single_chi112_dt0.8_two128.json",
+    "state_sha256": "adc5977115bd01e851578ca16b768c5c738d80dd93b9cc050fa40bb5df30152c",
+    "entropy": 0.6306529089111224,
+    "prob_one": 0.9978483150371764,
+    "entropy_one": 0.6133549174453141
+  },
+  "hit16_expanded_dt0.8_two0_44.8": {
+    "t": 44.800000000000004,
+    "source": "results/scattering/hit16_expanded_dt0.8_two0.json",
+    "state_sha256": "1371b51ad9ce42238a24ec3ca7bd7f4857cb01bf450afbc4f8fedb266ff6ddf1",
+    "entropy": 0.976027388341312,
+    "prob_one": 0.9883384779566984,
+    "entropy_one": 0.9064100927338871
+  },
+  "hit16_pair_chi112_dt0.8_two128_41.6": {
+    "t": 41.6,
+    "source": "results/scattering/hit16_pair_chi112_dt0.8_two128.json",
+    "state_sha256": "2a4df749597c4ba85fa3d9cf26f82ca2f0f7bdfb90e9442a4bb983e6b8f63d79",
+    "entropy": 0.7500072505014944,
+    "prob_one": 0.9968781285811891,
+    "entropy_one": 0.7258325027476973
+  },
+  "hit16_single_chi112_dt0.8_two128_35.2": {
+    "t": 35.2,
+    "source": "results/scattering/hit16_single_chi112_dt0.8_two128.json",
+    "state_sha256": "8cf440eeb984113c2b3083abc6768a78772c90cde2aa14d2a22e43790c6763f3",
+    "entropy": 0.6272672240244022,
+    "prob_one": 0.9979280943487054,
+    "entropy_one": 0.6105146737189742
+  },
+  "hit16_expanded_dt0.8_two0_51.2": {
+    "t": 51.2,
+    "source": "results/scattering/hit16_expanded_dt0.8_two0.json",
+    "state_sha256": "4da2272db2623ad206ce4be05d17e9d473a8bcadb9f63c95c579325f07b43ac1",
+    "entropy": 0.9298727065507675,
+    "prob_one": 0.9901338487355655,
+    "entropy_one": 0.868617100927613
+  }
+}
