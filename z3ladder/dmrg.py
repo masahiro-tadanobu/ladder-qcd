@@ -176,10 +176,10 @@ class Z3LadderModel(CouplingModel, MPOModel):
         MPOModel.__init__(self, tl, self.calc_H_MPO())
 
     # ------------------------------------------------------------------
-    def product_state(self, quarks: dict[int, str]) -> MPS:
+    def product_state(self, quarks: dict[int, str], *, electric=None) -> MPS:
         """Staggered vacuum plus extra quarks {site: 'u' | 'd' | 'ud'} on quark sites,
         with electric fields fixed by the Gauss law. The initial field is
-        zero on the wrap links and on all rungs except the last."""
+        zero on the wrap links and on all rungs except the last unless supplied."""
         lat, lm = self.ladder, self.lm
         bg = (1 - lat.eps) // 2
         nu = bg.copy()
@@ -205,8 +205,14 @@ class Z3LadderModel(CouplingModel, MPOModel):
                 if i < L - 1:
                     rhs = q[s] - sigma[a] * E[lat.rung(i)] + (E[lat.leg(i - 1, a)] if i > 0 else 0)
                     E[lat.leg(i, a)] = wrap(rhs)
+        if electric is not None:
+            E = np.asarray(electric)
+            if E.shape != (lat.n_links,) or not np.isin(E, (-1, 0, 1)).all():
+                raise ValueError("invalid electric field")
+            E = E.astype(int)
         D = lat.divergence_matrix()
-        assert np.all((D @ E - q) % 3 == 0), "initial state violates Gauss law"
+        if np.any((D @ E - q) % 3):
+            raise ValueError("initial state violates Gauss law")
         p_state = []
         for k in range(lm.N):
             if lm.kind[k] == "F":
