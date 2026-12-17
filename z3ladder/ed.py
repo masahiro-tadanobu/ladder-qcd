@@ -74,7 +74,7 @@ def pinning_potential(lat: Ladder, kappa: float) -> tuple:
 class Sector:
     """Gauge-invariant basis with fixed (N_u, N_d)."""
 
-    def __init__(self, lat: Ladder, N_u: int, N_d: int):
+    def __init__(self, lat: Ladder, N_u: int, N_d: int, *, external_flux=None):
         self.lat = lat
         self.N_u, self.N_d = N_u, N_d
         ns, L = lat.n_sites, lat.L
@@ -95,6 +95,13 @@ class Sector:
         bg = (1 - lat.eps) // 2
         q = nu + nd - 2 * bg  # total charge per site
 
+        # Fixed outward flux through a cut when diagonalizing a subregion.
+        self.external_flux = np.zeros(ns,dtype=int)
+        if external_flux is not None:
+            if np.shape(external_flux) != (ns,) or not np.isin(external_flux, (-1,0,1)).all():
+                raise ValueError("invalid external flux")
+            self.external_flux[:] = external_flux
+        q = q - self.external_flux
         if (q.sum(axis=1)[0]) % 3 != 0:
             raise ValueError("total Z3 charge not zero mod 3: no gauge-invariant states")
 
@@ -136,7 +143,7 @@ class Sector:
         self.qd = self.nd - bg[None, :]
         self.q = self.qu + self.qd
         D = lat.divergence_matrix()
-        self.divE = self.E.astype(np.int64) @ D.T
+        self.divE = self.E.astype(np.int64) @ D.T + self.external_flux
         num = self.q - self.divE
         assert np.all(num % 3 == 0), "Gauss law violated in basis"
         self.btilde = (num // 3).astype(np.int8)
