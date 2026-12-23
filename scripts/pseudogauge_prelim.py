@@ -15,6 +15,7 @@ meaningful (printed for completeness).
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -23,6 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from z3ladder.ed import Params, baryon_sector  # noqa: E402
 from z3ladder.lattice import Ladder  # noqa: E402
+from z3ladder.pseudogauge import window_charges, window_stats as moments  # noqa: E402
 
 
 def wrap_census(L: int, flavors: str, p: Params) -> dict:
@@ -47,27 +49,29 @@ def window_stats(L: int, flavors: str, p: Params, cut: int) -> dict:
     lat = Ladder(L)
     sec = baryon_sector(lat, flavors)
     _, v = sec.lowest(p, k=1)
-    psi = np.asarray(v)
-    psi = psi[:, 0] if psi.ndim == 2 else psi
-    w = np.abs(psi) ** 2
-    W = [s for s in range(lat.n_sites) if s // 2 < cut]
-    D = lat.divergence_matrix()
-    Q = sec.q[:, W].sum(axis=1)
-    Phi = (sec.E.astype(np.int64) @ D.T)[:, W].sum(axis=1)  # net outward flux
-    Bt = (Q - Phi) // 3
+    charges = window_charges(sec, range(2 * cut))
+    return moments(charges.distribution(np.abs(v[:, 0]) ** 2))
 
-    def cov(a, b):
-        return float((w * a * b).sum() - (w * a).sum() * (w * b).sum())
 
-    vphi = cov(Phi, Phi)
-    return dict(
-        Q3=float((w * Q).sum() / 3), Phi=float((w * Phi).sum()), Bt=float((w * Bt).sum()),
-        var_Q3=cov(Q, Q) / 9, var_Bt=cov(Bt, Bt),
-        cstar=-cov(Q, Phi) / (3 * vphi) if vphi > 1e-14 else float("nan"),
-    )
+def vacuum_scan() -> None:
+    """Central cut, varying only gE. The gap is within the vacuum sector."""
+    print("L gE gap_at_zero cstar var_Q3 var_Bt var_Phi")
+    for L in (3, 4):
+        sec = baryon_sector(Ladder(L), "")
+        charges = window_charges(sec, range(2*(L//2)))
+        for gE in (0., .1, .5, 2., 10., 100., 1000.):
+            energies, v = sec.lowest(Params(gE=gE), k=2 if gE == 0 else 1)
+            gap = energies[1] - energies[0] if gE == 0 else "-"
+            r = moments(charges.distribution(abs(v[:, 0])**2))
+            print(L, gE, gap, r["cstar"], r["var_Q3"], r["var_Bt"], r["var_Phi"])
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--vacuum-scan", action="store_true", help="vary gE alone at fixed gB=0.5 and U=0")
+    if ap.parse_args().vacuum_scan:
+        vacuum_scan()
+        return
     p0 = Params(gE=1.0, gB=0.5)
     for L, fl in [(3, "uud"), (3, ""), (4, "uud")]:
         print(f"L={L} {fl or 'vac'}:", wrap_census(L, fl, p0))

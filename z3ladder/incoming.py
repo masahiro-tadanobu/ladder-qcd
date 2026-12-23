@@ -8,13 +8,16 @@ from .ed import wrap
 OBS = ("b_tilde", "b_naive", "i3")
 
 
-def cut_charges(psi, x):
+def cut_quantum_numbers(psi, x):
     """Diagonal left charges in the Schmidt basis after x complete rungs.
 
     The outgoing links are on the left. Their contributions to the two
     untouched Gauss generators at rung x are -E, hence Btilde is known
     exactly for every Schmidt index, including the flux through the cut.
     """
+    L, remainder = divmod(psi.L + 2, 5)
+    if remainder or not isinstance(x, (int, np.integer)) or not 0 < x < L:
+        raise ValueError("expected an interior cut on an open ladder")
     bond = 5*x
     leg = psi.get_B(bond, form=None).get_leg("vL")
     charges = leg.to_qflat().copy()
@@ -25,6 +28,12 @@ def cut_charges(psi, x):
     electric = -wrap(charges[:, 2+2*x:4+2*x]).sum(axis=1)
     if np.any((u+d-electric) % 3):
         raise ValueError("inconsistent Gauss charges at cut")
+    return u, d, electric
+
+
+def cut_charges(psi, x):
+    """Improved baryon number, naive baryon number and I3 per Schmidt index."""
+    u, d, electric = cut_quantum_numbers(psi, x)
     return np.array([(u+d-electric)//3, (u+d)/3, (u-d)/2])
 
 
