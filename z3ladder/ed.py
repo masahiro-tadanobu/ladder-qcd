@@ -8,13 +8,18 @@ Hamiltonian (all couplings dimensionless, lattice units)
         + g_E sum_l |E_l|
         - g_B sum_p ( U_p + U_p^dag )
         + U_dq sum_s q_{s,u} q_{s,d}
-        + sum_s v_s q_s
+        + sum_s v_s q_s + sum_s v3_s (q_{s,u} - q_{s,d}) / 2
 
-The last (optional) term penalises on-site ud diquarks (q_s = 2) and
+U_dq penalises on-site ud diquarks (q_s = 2) and
 anti-diquarks (q_s = -2); it is isospin and charge-conjugation symmetric.
 v_s is an optional external potential coupled to the quark number (e.g. a weak
 harmonic trap that keeps a baryon away from the open ends, see
-`pinning_potential`).
+`pinning_potential`). v3_s is an optional isovector potential.
+
+wrap_hop and wrap_plaq (both 1 in the Z3 theory) multiply each matrix
+element of U that wraps the symmetric label (+1 <-> -1) in the hopping and in
+the plaquette term. They are controls: with both zero, btilde_s is conserved
+on every site while the Z3 Gauss law still holds.
 
 E_l in {-1, 0, +1} is the Z3 electric label lifted to its symmetric
 representative; U_l raises it by one unit mod 3 (+1 -> -1).
@@ -63,6 +68,9 @@ class Params:
     gB: float = 0.5
     U_dq: float = 0.0
     v: tuple = ()  # optional site potential on q_s (length n_sites)
+    v3: tuple = ()  # optional site potential on i3_s
+    wrap_hop: float = 1.0
+    wrap_plaq: float = 1.0
 
 
 def pinning_potential(lat: Ladder, kappa: float) -> tuple:
@@ -193,6 +201,7 @@ class Sector:
                 rows.append(self._lookup(keys))
                 cols.append(idx)
                 value = -p.t * lat.link_eta[l] * sign.astype(float)
+                value = value * np.where(self.E[idx, l] == 1, p.wrap_hop, 1.)
                 if baryon_phase and l < 2 * lat.L:
                     value = value * np.exp(1j * baryon_phase / 3)
                 vals.append(value)
@@ -201,12 +210,14 @@ class Sector:
         if p.gB != 0.0:
             for plaq in lat.plaquettes:
                 Enew = self.E.astype(np.int64).copy()
+                value = np.full(dim, -p.gB, dtype=float)
                 for l, d in plaq:
+                    value *= np.where(Enew[:, l] == d, p.wrap_plaq, 1.)
                     Enew[:, l] = wrap(Enew[:, l] + d)
                 keys = self._encode(self.occ_u, self.occ_d, Enew.astype(np.int8))
                 rows.append(self._lookup(keys))
                 cols.append(np.arange(dim))
-                vals.append(np.full(dim, -p.gB))
+                vals.append(value)
 
         off = sp.csr_matrix((dim, dim))
         if vals:
@@ -220,6 +231,8 @@ class Sector:
         )
         if len(p.v):
             diag = diag + self.q.astype(float) @ np.asarray(p.v, dtype=float)
+        if len(p.v3):
+            diag = diag + (self.qu - self.qd) / 2 @ np.asarray(p.v3, dtype=float)
         return (off + off.T.conj() + sp.diags(diag)).tocsr()
 
     def _translation_two_rungs(self):
@@ -275,7 +288,7 @@ class Sector:
         """Lowest energies and full-basis eigenvectors, optionally at fixed momentum."""
         basis = None
         if momentum_index is not None:
-            if len(p.v) and not np.array_equal(p.v, np.roll(p.v, 4)):
+            if any(len(v) and not np.array_equal(v, np.roll(v, 4)) for v in (p.v, p.v3)):
                 raise ValueError("the potential breaks translation by two rungs")
             basis = self.momentum_basis(momentum_index)
             if basis.shape[1] == 0:

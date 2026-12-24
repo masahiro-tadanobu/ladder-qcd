@@ -69,7 +69,7 @@ class LadderMPS:
         self.mps_site[self.f_idx] = np.arange(lat.n_sites)
 
 
-def make_sites(lat: Ladder, lm: LadderMPS):
+def make_sites(lat: Ladder, lm: LadderMPS, p: Params = Params()):
     ns = lat.n_sites
     names = ["N_u", "N_d"] + [f"G{s}" for s in range(ns)]
     chinfo = ChargeInfo([1, 1] + [3] * ns, names)
@@ -121,6 +121,16 @@ def make_sites(lat: Ladder, lm: LadderMPS):
             U = np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0]], dtype=float)  # E -> wrap(E+1)
             site.add_op("U", U, hc="Ud")
             site.add_op("Ud", U.T, hc="U")
+            wrapped = np.zeros((3, 3))
+            wrapped[0, 2] = 1.  # +1 -> -1
+            site.add_op("Uw", wrapped, hc="Uwd")
+            site.add_op("Uwd", wrapped.T, hc="Uw")
+            site.add_op("U0", U - wrapped, hc="U0d")
+            site.add_op("U0d", (U - wrapped).T, hc="U0")
+            for name, factor in (("Uh", p.wrap_hop), ("Up", p.wrap_plaq)):
+                op = U + (factor - 1.) * wrapped
+                site.add_op(name, op, hc=name + "d")
+                site.add_op(name + "d", op.T, hc=name)
             site.add_op("E", np.diag([-1.0, 0.0, 1.0]))
             site.add_op("absE", np.diag([1.0, 0.0, 1.0]))
             sites.append(site)
@@ -131,7 +141,7 @@ class Z3LadderModel(CouplingModel, MPOModel):
     def __init__(self, lat: Ladder, p: Params, *, _energy_shift=0.0):
         self.ladder, self.params = lat, p
         self.lm = lm = LadderMPS(lat)
-        sites = make_sites(lat, lm)
+        sites = make_sites(lat, lm, p)
         tl = TrivialLattice(sites, bc_MPS="finite", bc="open")
         CouplingModel.__init__(self, tl)
         if _energy_shift:
@@ -144,11 +154,11 @@ class Z3LadderModel(CouplingModel, MPOModel):
                 # The parity operator belongs to the earlier fermion endpoint,
                 # including for a longitudinal link that wraps across the cut.
                 if i_s < i_d:
-                    term = {i_s: f"Cd{f}P", i_l: "U", i_d: f"C{f}"}
-                    hc = {i_s: f"PC{f}", i_l: "Ud", i_d: f"Cd{f}"}
+                    term = {i_s: f"Cd{f}P", i_l: "Uh", i_d: f"C{f}"}
+                    hc = {i_s: f"PC{f}", i_l: "Uhd", i_d: f"Cd{f}"}
                 else:
-                    term = {i_s: f"Cd{f}", i_l: "U", i_d: f"PC{f}"}
-                    hc = {i_s: f"C{f}", i_l: "Ud", i_d: f"Cd{f}P"}
+                    term = {i_s: f"Cd{f}", i_l: "Uh", i_d: f"PC{f}"}
+                    hc = {i_s: f"C{f}", i_l: "Uhd", i_d: f"Cd{f}P"}
                 order = sorted(pos)
                 # JW between the two fermion operators, Id elsewhere
                 strings = []
@@ -165,12 +175,14 @@ class Z3LadderModel(CouplingModel, MPOModel):
                 self.add_onsite_term(p.U_dq, k, "QuQd")
             if len(p.v) and p.v[s] != 0.0:
                 self.add_onsite_term(p.v[s], k, "q")
+            if len(p.v3) and p.v3[s] != 0.0:
+                self.add_onsite_term(p.v3[s], k, "I3")
         for l in range(lat.n_links):
             self.add_onsite_term(p.gE, lm.l_idx[l], "absE")
         if p.gB != 0.0:
             for plaq in lat.plaquettes:
-                ops = sorted((lm.l_idx[l], "U" if d == 1 else "Ud") for l, d in plaq)
-                ops_hc = [(k, "Ud" if o == "U" else "U") for k, o in ops]
+                ops = sorted((lm.l_idx[l], "Up" if d == 1 else "Upd") for l, d in plaq)
+                ops_hc = [(k, "Upd" if o == "Up" else "Up") for k, o in ops]
                 self.add_multi_coupling_term(-p.gB, [k for k, _ in ops], [o for _, o in ops], ["Id"] * 3)
                 self.add_multi_coupling_term(-p.gB, [k for k, _ in ops_hc], [o for _, o in ops_hc], ["Id"] * 3)
         MPOModel.__init__(self, tl, self.calc_H_MPO())
@@ -243,7 +255,8 @@ class Z3LadderModel(CouplingModel, MPOModel):
             lat, p = self.ladder, self.params
             shift = -(1 + (4 * abs(p.t) + abs(p.gE)) * lat.n_links
                       + (2 * abs(p.m) + abs(p.U_dq)) * lat.n_sites
-                      + 2 * abs(p.gB) * len(lat.plaquettes) + 2 * sum(abs(v) for v in p.v))
+                      + 2 * abs(p.gB) * len(lat.plaquettes) + 2 * sum(abs(v) for v in p.v)
+                      + sum(abs(v) for v in p.v3))
             model = Z3LadderModel(lat, p, _energy_shift=shift)
         eng = dmrg.TwoSiteDMRGEngine(psi, model, params, orthogonal_to=orthogonal_to or None)
         E0, psi = eng.run()
