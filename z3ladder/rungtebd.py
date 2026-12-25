@@ -394,8 +394,8 @@ class RungMPS:
                         new[shifted, s] = t
                 self.B[x] = new
         for x in range(self.L):
-            dl = (0, 0) if x == 0 else (k[lat.leg(x-1, 0)], k[lat.leg(x-1, 1)])
-            dr = k[lat.rung(x)]
+            dl = (0, 0) if x == 0 else (int(k[lat.leg(x-1, 0)]), int(k[lat.leg(x-1, 1)]))
+            dr = int(k[lat.rung(x)])
             self.B[x] = {((l[0], l[1], _w(l[2]+dl[0]), _w(l[3]+dl[1])), RINDEX[(*RUNG[s][:4], _w(RUNG[s][4]+dr))]): t
                          for (l, s), t in self.B[x].items()}
         return self.canonical_form()

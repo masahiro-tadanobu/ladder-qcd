@@ -70,6 +70,7 @@ def main():
     ap.add_argument("--far", choices=("u", "d", "vac"), required=True)
     ap.add_argument("--wh", type=float, default=1.)
     ap.add_argument("--wp", type=float, default=1.)
+    ap.add_argument("--gB-post", type=float, help="plaquette coupling after the quench (default: --gB)")
     ap.add_argument("--chi", type=int, default=200)
     ap.add_argument("--chi-vac", type=int, default=96)
     ap.add_argument("--dt", type=float, default=.1)
@@ -79,6 +80,8 @@ def main():
     a = ap.parse_args()
     name = (f"{a.far}_L{a.L}_c{a.centre}_arm{a.arm}_gE{a.gE:g}_gB{a.gB:g}_m{a.m:g}_U{a.U:g}"
             f"_wh{a.wh:g}_wp{a.wp:g}_chi{a.chi}_dt{a.dt:g}")
+    if a.gB_post is not None:
+        name += f"_post{a.gB_post:g}"
     path = a.out / f"{name}.json"
     if path.exists():
         print("exists", path)
@@ -91,7 +94,7 @@ def main():
     if a.far != "vac":
         string_state(lat, psi, a.centre, a.arm, a.far)
     psi.discarded = 0.
-    p = Params(gE=a.gE, gB=a.gB, m=a.m, U_dq=a.U, wrap_hop=a.wh, wrap_plaq=a.wp)
+    p = Params(gE=a.gE, gB=a.gB if a.gB_post is None else a.gB_post, m=a.m, U_dq=a.U, wrap_hop=a.wh, wrap_plaq=a.wp)
     ev = Evolver(lat, p, a.dt, 2)
     # Track the wrap current on every cut of the arm.
     cuts = range(a.centre+1, a.centre+a.arm+1)
