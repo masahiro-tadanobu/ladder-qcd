@@ -144,6 +144,8 @@ class Z3LadderModel(CouplingModel, MPOModel):
         sites = make_sites(lat, lm, p)
         tl = TrivialLattice(sites, bc_MPS="finite", bc="open")
         CouplingModel.__init__(self, tl)
+        # Without a control both terms use the plain "U", which keeps the MPO small.
+        hop, flip = ("U" if x == 1. else name for x, name in ((p.wrap_hop, "Uh"), (p.wrap_plaq, "Up")))
         if _energy_shift:
             self.add_onsite_term(_energy_shift, 0, "Id")
         for l in range(lat.n_links):
@@ -154,11 +156,11 @@ class Z3LadderModel(CouplingModel, MPOModel):
                 # The parity operator belongs to the earlier fermion endpoint,
                 # including for a longitudinal link that wraps across the cut.
                 if i_s < i_d:
-                    term = {i_s: f"Cd{f}P", i_l: "Uh", i_d: f"C{f}"}
-                    hc = {i_s: f"PC{f}", i_l: "Uhd", i_d: f"Cd{f}"}
+                    term = {i_s: f"Cd{f}P", i_l: hop, i_d: f"C{f}"}
+                    hc = {i_s: f"PC{f}", i_l: hop + "d", i_d: f"Cd{f}"}
                 else:
-                    term = {i_s: f"Cd{f}", i_l: "Uh", i_d: f"PC{f}"}
-                    hc = {i_s: f"C{f}", i_l: "Uhd", i_d: f"Cd{f}P"}
+                    term = {i_s: f"Cd{f}", i_l: hop, i_d: f"PC{f}"}
+                    hc = {i_s: f"C{f}", i_l: hop + "d", i_d: f"Cd{f}P"}
                 order = sorted(pos)
                 # JW between the two fermion operators, Id elsewhere
                 strings = []
@@ -181,8 +183,8 @@ class Z3LadderModel(CouplingModel, MPOModel):
             self.add_onsite_term(p.gE, lm.l_idx[l], "absE")
         if p.gB != 0.0:
             for plaq in lat.plaquettes:
-                ops = sorted((lm.l_idx[l], "Up" if d == 1 else "Upd") for l, d in plaq)
-                ops_hc = [(k, "Upd" if o == "Up" else "Up") for k, o in ops]
+                ops = sorted((lm.l_idx[l], flip if d == 1 else flip + "d") for l, d in plaq)
+                ops_hc = [(k, flip + "d" if o == flip else flip) for k, o in ops]
                 self.add_multi_coupling_term(-p.gB, [k for k, _ in ops], [o for _, o in ops], ["Id"] * 3)
                 self.add_multi_coupling_term(-p.gB, [k for k, _ in ops_hc], [o for _, o in ops_hc], ["Id"] * 3)
         MPOModel.__init__(self, tl, self.calc_H_MPO())
