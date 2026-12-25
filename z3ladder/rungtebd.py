@@ -95,10 +95,10 @@ def local_energy(i, s, p: Params):
     return out
 
 
-def rung_hops(i, s, p: Params):
-    """(target, amplitude) for c+_(i,0) U c_(i,1) acting on s."""
+def rung_hops(i, s, p: Params, mobile=(0, 1)):
+    """(target, amplitude) for c+_(i,0) U c_(i,1) acting on s, for the flavours in `mobile`."""
     n, r = list(RUNG[s][:4]), RUNG[s][4]
-    for f in (0, 1):
+    for f in mobile:
         if n[2+f] and not n[f]:
             m = n.copy()
             m[2+f], m[f] = 0, 1
@@ -108,10 +108,13 @@ def rung_hops(i, s, p: Params):
 
 
 class BondGates:
-    """exp(-i dt h) for rungs (i, i+1), in blocks of fixed outer sectors."""
+    """exp(-i dt h) for rungs (i, i+1), in blocks of fixed outer sectors.
 
-    def __init__(self, i, L, p: Params):
-        self.i = i
+    Flavours outside `mobile` do not hop: they act as static charges.
+    """
+
+    def __init__(self, i, L, p: Params, mobile=(0, 1)):
+        self.i, self.mobile = i, mobile
         wl = 1. if i == 0 else .5
         wr = 1. if i == L-2 else .5
         self.blocks = {}  # (e0,e1) -> {(du,dd,f0,f1): (pairs, h)}
@@ -124,10 +127,10 @@ class BondGates:
                     if i == L-2 and out[2:] != (0, 0):
                         continue
                     groups[out].append((s1, s2))
-            self.blocks[e] = {out: (pairs, self._h(i, e, pairs, p, wl, wr)) for out, pairs in groups.items()}
+            self.blocks[e] = {out: (pairs, self._h(i, e, pairs, p, wl, wr, mobile)) for out, pairs in groups.items()}
 
     @staticmethod
-    def _h(i, e, pairs, p, wl, wr):
+    def _h(i, e, pairs, p, wl, wr, mobile):
         where = {x: k for k, x in enumerate(pairs)}
         h = np.zeros((len(pairs),)*2)
         up = np.zeros_like(h)
@@ -135,14 +138,14 @@ class BondGates:
             leg = advance(i, (0, 0, *e), s1)[2:]
             h[k, k] = (wl*local_energy(i, s1, p) + wr*local_energy(i+1, s2, p)
                        + p.gE*(abs(leg[0]) + abs(leg[1])))
-            for t, amp in rung_hops(i, s1, p):
+            for t, amp in rung_hops(i, s1, p, mobile):
                 up[where[t, s2], k] += wl*amp
-            for t, amp in rung_hops(i+1, s2, p):
+            for t, amp in rung_hops(i+1, s2, p, mobile):
                 up[where[s1, t], k] += wr*amp
             n = [*RUNG[s1][:4], *RUNG[s2][:4]]
             r1, r2 = RUNG[s1][4], RUNG[s2][4]
             for a in (0, 1):
-                for f in (0, 1):
+                for f in mobile:
                     src, dst = 2*a + f, 4 + 2*a + f
                     if n[dst] and not n[src]:
                         m = n.copy()
@@ -157,7 +160,7 @@ class BondGates:
         return h + up + up.T
 
     @classmethod
-    def currents(cls, i, p: Params, L):
+    def currents(cls, i, p: Params, L, mobile=(0, 1)):
         """i[H, Btilde_left] on the cut between rungs i and i+1, split by term.
 
         Conventions of `pseudogauge.wrap_currents`: element i H[t,k] (D n) with
@@ -167,7 +170,7 @@ class BondGates:
         out = []
         for q in (replace(off, gB=0.), replace(off, t=0.)):
             blocks = {}
-            for e, groups in cls(i, L, q).blocks.items():
+            for e, groups in cls(i, L, q, mobile).blocks.items():
                 blocks[e] = {}
                 for key, (pairs, h) in groups.items():
                     leg = np.array([advance(i, (0, 0, *e), s1)[2:] for s1, _ in pairs])
@@ -646,9 +649,9 @@ class RungMPS:
 class Evolver:
     """Second- or fourth-order Trotter evolution. imaginary=True cools instead."""
 
-    def __init__(self, lat, p: Params, dt, order=4, *, imaginary=False):
-        self.lat, self.p, self.dt = lat, p, dt
-        self.bonds = [BondGates(i, lat.L, p) for i in range(lat.L-1)]
+    def __init__(self, lat, p: Params, dt, order=4, *, imaginary=False, mobile=(0, 1)):
+        self.lat, self.p, self.dt, self.mobile = lat, p, dt, mobile
+        self.bonds = [BondGates(i, lat.L, p, mobile) for i in range(lat.L-1)]
         if order == 2:
             steps = [(0, .5), (1, 1.), (0, .5)]
         elif order == 4:  # Suzuki
@@ -701,19 +704,19 @@ class Evolver:
     def wrap_currents(self, psi, x):
         """Inward improved current of rungs 0..x-1 on its cut: (hop-wrap, plaquette-wrap)."""
         if x not in self.currents:
-            self.currents[x] = BondGates.currents(x-1, self.p, self.lat.L)
+            self.currents[x] = BondGates.currents(x-1, self.p, self.lat.L, self.mobile)
         return tuple(psi.bond_expectation(x-1, blocks) for blocks in self.currents[x])
 
     def energy(self, psi):
         return sum(psi.bond_expectation(i, b.blocks) for i, b in enumerate(self.bonds))
 
 
-def cool(lat, p: Params, chi=100, schedule=((.2, 15), (.05, 30), (.01, 60)), cut=1e-12, psi=None):
+def cool(lat, p: Params, chi=100, schedule=((.2, 15), (.05, 30), (.01, 60)), cut=1e-12, psi=None, mobile=(0, 1)):
     """Imaginary-time projection of the bare vacuum (or psi). Returns energy, state, history."""
     psi = RungMPS.vacuum_product(lat) if psi is None else psi
     history = []
     for dtau, n in schedule:
-        ev = Evolver(lat, p, dtau, 2, imaginary=True)
+        ev = Evolver(lat, p, dtau, 2, imaginary=True, mobile=mobile)
         for _ in range(3):
             ev.run(psi, n//3, chi, cut)
             psi.canonical_form()

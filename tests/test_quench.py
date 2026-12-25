@@ -234,3 +234,35 @@ def test_string_operator_and_wrap_currents():
         exact = [(v.conj() @ (op @ v)).real for op in ops]
         assert max(map(abs, exact)) > 1e-3
         np.testing.assert_allclose(ev.wrap_currents(psi, x), exact, atol=2e-3)
+
+
+def test_static_valence_quarks_match_ed():
+    """One hopping flavour plus static d quarks, against ED with external charges."""
+    from scripts.carrier_prelim import SEA, arms, outcomes
+    from z3ladder import Sector
+    from z3ladder.ed import wrap
+    from z3ladder.rungtebd import Evolver, cool
+
+    lat, p = Ladder(5), Params(gE=1., gB=.5, m=.5)
+    quarks, X = [0, 3, 8], 3
+    bg = (1 - lat.eps)//2
+    static = np.isin(np.arange(lat.n_sites), quarks).astype(int)
+    # N_d = 0 leaves the charge -bg on each site; the external flux restores it.
+    vac, out = (Sector(lat, int(bg.sum()), 0, external_flux=-wrap(bg + n)) for n in (0*static, static))
+    flux = np.zeros(lat.n_links, int)
+    for l, k in arms(lat, 0, 4, X).items():
+        flux[l] = k
+    v = np.zeros(out.dim, complex)
+    v[out._lookup(out._encode(vac.occ_u, vac.occ_d, wrap(vac.E + flux).astype(np.int8)))] = vac.lowest(p)[1][:, 0]
+    v = expm_multiply(-1.5j*out.hamiltonian(p), v)
+    cuts = range(2, 4)
+    shut = np.array([(out.E[:, [lat.leg(x-1, 0), lat.leg(x-1, 1)]] == 0).all(axis=1) for x in cuts])
+    B = np.array([(out.nu - bg + static)[:, 2*x:].sum(axis=1) for x in cuts])/3
+    w, some = abs(v)**2, shut.any(axis=0)
+    exact = [w @ ~some] + [w @ (some & (~shut | (B == b)).all(axis=0)) for b in (1, 0)]
+
+    _, psi, _ = cool(lat, p, 100, ((.2, 30), (.05, 30), (.0125, 30)), 1e-13, mobile=SEA)
+    psi.create([(s, "d") for s in quarks], arms(lat, 0, 4, X))
+    Evolver(lat, p, .025, 2, mobile=SEA).run(psi, 60, 400, 1e-13)
+    np.testing.assert_allclose(outcomes(psi, cuts)[:3], exact, atol=5e-4)
+    assert exact[1] > 2e-3 and exact[2] > .05
