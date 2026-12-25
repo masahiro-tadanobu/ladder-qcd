@@ -97,6 +97,24 @@ def _compare(psi, sec, v, atol):
         for *k, w in zip(u, dn, e0, e1, prob):
             exact[tuple(map(int, k))] = exact.get(tuple(map(int, k)), 0.) + w
         assert max(abs(cut.get(k, 0.) - exact.get(k, 0.)) for k in cut.keys() | exact.keys()) < atol
+    # Broken strings by their outermost closed cut.
+    bonds = range(1, lat.L)
+    shut = np.array([(sec.E[:, lat.leg(x-1, 0)] == 0) & (sec.E[:, lat.leg(x-1, 1)] == 0) for x in bonds])
+    none, core, far = psi.fragments(bonds)
+    assert none == pytest.approx(prob @ ~shut.any(axis=0), abs=atol)
+    for got, pick in ((core, shut.argmax(axis=0)), (far, len(shut)-1-shut[::-1].argmax(axis=0))):
+        exact = {}
+        for i in np.flatnonzero(shut.any(axis=0) & (prob > 0)):
+            x = int(pick[i]) + 1
+            k = (x, int(sec.qu[i, :2*x].sum()), int(sec.qd[i, :2*x].sum()))
+            exact[k] = exact.get(k, 0.) + prob[i]
+        assert max(abs(got.get(k, 0.) - exact.get(k, 0.)) for k in got.keys() | exact.keys()) < atol
+    iso = np.array([(sec.qu-sec.qd)[:, :2*x].sum(axis=1) for x in bonds])/2
+    left_b = np.array([sec.q[:, :2*x].sum(axis=1) for x in bonds])/3
+    for key, w in psi.charged_splits(bonds).items():
+        z = {"+": (1,), "-": (-1,), "": (1, -1)}[key[1:]]
+        i3, b = (iso, left_b) if key[0] == "L" else (sec.qu[0].sum()/2-sec.qd[0].sum()/2-iso, sec.q[0].sum()/3-left_b)
+        assert w == pytest.approx(prob @ (shut & np.isin(i3, z) & (b == 0)).any(axis=0), abs=atol)
 
 
 @pytest.mark.parametrize("h,w", [(1., 1.), (0., 1.), (1., 0.), (.3, .6)])
@@ -119,6 +137,26 @@ def test_rung_tebd_from_product_state(h, w):
         ev.step(psi, 400, 1e-14)
     _compare(psi, sec, expm_multiply(-1.2j*H, v), 3e-5)
     assert ev.energy(psi) == pytest.approx(energy, abs=1e-4)
+
+
+def test_fragments_L4():
+    """Three cuts, so the middle one is filtered on both sides."""
+    from z3ladder.rungtebd import RINDEX, Evolver, RungMPS
+
+    lat, p = Ladder(4), Params(gE=1., m=.25)
+    sec = baryon_sector(lat)
+    # uud on the sites (0,0), (1,1), (2,0) as above, with a bare fourth rung.
+    states = [RINDEX[1, 0, 1, 1, 0], RINDEX[1, 1, 1, 0, -1], RINDEX[0, 1, 1, 1, 0], RINDEX[1, 1, 0, 0, 0]]
+    psi = RungMPS.product(lat, states)
+    v = np.zeros(sec.dim, complex)
+    v[_ed_state(sec, states)] = 1
+    Evolver(lat, p, .05).run(psi, 12, 600, 1e-13)
+    _compare(psi, sec, expm_multiply(-.6j*sec.hamiltonian(p), v), 1e-4)
+    none, core, far = psi.fragments(range(1, 4))
+    print(psi.charged_splits(range(1, 4)))
+    assert none > .05 and len({k[0] for k in core}) == len({k[0] for k in far}) == 3
+    with pytest.raises(ValueError):
+        psi.fragments([1, 3])
 
 
 def test_rung_conversion_and_evolution():

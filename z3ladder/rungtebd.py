@@ -510,6 +510,84 @@ class RungMPS:
             out.append({m: x/total for m, x in w.items()})
         return out
 
+    def fragments(self, bonds):
+        """Classify broken strings by the outermost flux-closed bonds of a contiguous range.
+
+        Returns (none, core, far). none is the probability that every bond b in
+        `bonds` (left of rung b) carries flux. far[b, u, d] is the probability that b is the rightmost
+        closed bond, with net flavours u, d of rungs 0..b-1; core[b, u, d] is
+        the same for the leftmost one. sum(far) = sum(core) = 1 - none.
+        """
+        bonds = sorted(bonds)
+        if bonds != list(range(bonds[0], bonds[-1]+1)) or bonds[0] < 1 or bonds[-1] >= self.L:
+            raise ValueError("bonds must be contiguous interior bonds")
+
+        def closed(m):
+            return m[2] == 0 and m[3] == 0
+
+        total = sum(float(x @ x) for x in self.S[bonds[0]].values())
+        core, env = {}, {m: np.diag(x**2/total).astype(complex) for m, x in self.S[bonds[0]].items()}
+        for b in bonds:  # left environment with the bonds already passed kept open
+            if b > bonds[0]:
+                new = {}
+                for (l, s), t in self.B[b-1].items():
+                    if l in env:
+                        m = advance(b-1, l, s)
+                        new[m] = new.get(m, 0) + t.conj().T @ env[l] @ t
+                env = new
+            core.update({(b, *m[:2]): float(np.trace(e).real) for m, e in env.items() if closed(m)})
+            env = {m: e for m, e in env.items() if not closed(m)}
+        none = sum(float(np.trace(e).real) for e in env.values())
+        far, env = {}, {m: np.eye(len(x), dtype=complex) for m, x in self.S[bonds[-1]].items()}
+        for b in reversed(bonds):
+            if b < bonds[-1]:
+                new = {}
+                for (l, s), t in self.B[b].items():
+                    m = advance(b, l, s)
+                    if m in env:
+                        new[l] = new.get(l, 0) + t @ env[m] @ t.conj().T
+                env = new
+            total = sum(float(x @ x) for x in self.S[b].values())
+            far.update({(b, *m[:2]): float(self.S[b][m]**2 @ np.diag(e).real)/total
+                        for m, e in env.items() if closed(m)})
+            env = {m: e for m, e in env.items() if not closed(m)}
+        return none, core, far
+
+    def exists(self, bonds, event):
+        """Probability that event(bond, sector) holds on at least one of the bonds."""
+        bonds, B = set(bonds), self.B
+        first, last = min(bonds), max(bonds)
+        total = sum(float(x @ x) for x in self.S[first].values())
+        env = {m: np.diag(x**2/total).astype(complex) for m, x in self.S[first].items()}
+        for b in range(first, last+1):
+            if b > first:
+                new = {}
+                for (l, s), t in B[b-1].items():
+                    if l in env:
+                        m = advance(b-1, l, s)
+                        new[m] = new.get(m, 0) + t.conj().T @ env[l] @ t
+                env = new
+            if b in bonds:
+                env = {m: e for m, e in env.items() if not event(b, m)}
+        none = sum(float(np.trace(e).real) for e in env.values())
+        return 1 - none
+
+    def charged_splits(self, bonds):
+        """Strings broken into a baryon and a charged meson at some flux-closed bond.
+
+        Keys: side of the meson ('R': the baryon stays left) and its isospin sign.
+        A string that only retracted has a neutral empty side and never counts.
+        """
+        (total,), = [list(self.S[self.L])]
+        out = {}
+        for side in "RL":
+            for name, signs in (("+", (1,)), ("-", (-1,)), ("", (1, -1))):
+                def event(b, m, side=side, signs=signs):
+                    u, d = (m[0], m[1]) if side == "L" else (total[0]-m[0], total[1]-m[1])
+                    return m[2] == 0 and m[3] == 0 and any((u, d) == (z, -z) for z in signs)
+                out[side + name] = self.exists(bonds, event)
+        return out
+
     def rungs(self):
         """Joint probability of (left e0, e1, rung state), hence all diagonal rung data."""
         out = []

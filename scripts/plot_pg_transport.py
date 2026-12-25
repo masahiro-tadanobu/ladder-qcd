@@ -103,7 +103,7 @@ def main():
     fig, ax = plt.subplots(2, 2, figsize=(10, 7.4), constrained_layout=True)
     titles = ("(a) Baryons need flux wrapping to move, mesons do not",
               "(b) While flux crosses the cut, the charge depends on c",
-              "(c) Broken strings: flavour stays right, baryon number left",
+              "(c) No flux at cut 5: flavour stays right, baryon number left",
               "(d) Baryon number crosses only through wrapping")
     for a, draw, title in zip(ax.flat, (mobility, attributions, separation, controls), titles):
         style(a)

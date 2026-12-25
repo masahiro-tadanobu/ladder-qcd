@@ -13,7 +13,7 @@ Z₃ 格子ゲージ理論 + 2フレーバー staggered フェルミオン（2�
 - [擬ゲージ族の回帰テスト](tests/test_pseudogauge.py) で T1〜T5 を検証した。開放 L=3, 4 と周期 L=2 の計 3,021,606 遷移を検査。
 - [静的な帰属の定量化](results/pg_static/README.md) ・ [図](results/pg_static/attribution.png)。真空の c* は L=8〜16 で収束し、g_E = 0.5 で −0.102、g_E = 2 で −0.284。c*(g_E) は 0 から −1/3 へ移り、g_E ≈ 0.72 で整数帰属とクォーク数帰属の揺らぎが逆転する。単一バリオンの帰属の傾き ⟨Φ⟩ は、強結合でジャンクションが分離した領域で最大 0.58。
 - [バリオンとメソンの易動度](results/pg_mobility/README.md)。電束の巻き戻りを切ると、バリオンのバンド幅だけが 0 になる。
-- [弦切断でのバリオン数とフレーバーの分配](results/pg_string/README.md) ・ [図](results/pg_string/transport.png)。切断面を電束が通らない成分では、フレーバーの 92〜100% が遠いクォーク側に残り、バリオン数が越える割合は g_E = 1 で 27%、g_E = 2 で 6%、U_dq = 20 で 1% 程度以下。
+- [弦切断でのバリオン数とフレーバーの分配](results/pg_string/README.md) ・ [図](results/pg_string/fragments.png)。バリオンと荷電メソンに分かれた事象では、フレーバーの 92〜99.9% が遠いクォーク側に残る。バリオン数が越える割合は 3%（U_dq = 20）から 47%（g_E = 1, m = 0）まで変わり、軽い質量ほど大きい。
 - [アイソベクトル場での牽引](results/pg_pull/README.md)。分離は示せなかった。
 - [予備計算](scripts/pseudogauge_prelim.py)：b̃ が変わるのは電束の巻き戻りを伴う遷移だけであることの検査と、真空の c* の試算。
 
